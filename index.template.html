@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Ask about this step · Independent whiteboard prototype</title>
+    <style>
+      /* CSS */
+    </style>
+  </head>
+  <body>
+    <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="pin" viewBox="0 0 24 24">
+        <path d="m14 3 7 7m-6-6-5 5c-2-.5-4 .1-5.5 1.6l9 9c1.5-1.5 2.1-3.5 1.6-5.5l5-5M9 15l-6 6" />
+      </symbol>
+      <symbol id="undo" viewBox="0 0 24 24"><path d="M4.3 11a8 8 0 1 1 1.8 6M4 5v6h6" /></symbol>
+      <symbol id="info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5m0-9v.5" />
+      </symbol>
+      <symbol id="edit" viewBox="0 0 24 24">
+        <path d="M4 16 16.5 3.5a1.5 1.5 0 0 1 2 0l2 2a1.5 1.5 0 0 1 0 2L8 20l-5 1zM14 6l4 4" />
+      </symbol>
+      <symbol id="board" viewBox="0 0 24 24">
+        <rect x="2.5" y="4" width="19" height="14" rx="2" />
+        <path d="M8 21h8m-4-3v3M6.5 13l4-4 3.5 3 3-4" />
+      </symbol>
+      <symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="center" viewBox="0 0 24 24">
+        <path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" />
+        <circle cx="12" cy="12" r="2.5" />
+      </symbol>
+      <symbol id="pan" viewBox="0 0 24 24">
+        <path d="M12 2v20m-4-4 4 4 4-4M8 6l4-4 4 4M2 12h20m-4-4 4 4-4 4M6 8l-4 4 4 4" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5.5 5.5L20 6.5" /></symbol>
+      <symbol id="close-icon" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" /></symbol>
+      <symbol id="link" viewBox="0 0 24 24">
+        <path d="m10 14 4-4m-6 1-3 3a4 4 0 0 0 5.7 5.7l3-3m-3.4-9.4 3-3A4 4 0 1 1 19 10l-3 3" />
+      </symbol>
+    </svg>
+    <div class="app">
+      <header>
+        <div class="brand">
+          <div class="mark" aria-hidden="true">
+            <svg><use href="#pin" /></svg>
+          </div>
+          <h1>Ask about this step</h1>
+        </div>
+        <div class="header-actions">
+          <button id="demo" class="demo-action">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 4l13 8L6 20z" fill="currentColor" stroke="none" /></svg
+            >Play demo
+          </button>
+          <button id="about" class="subtle" aria-label="How it works" title="How it works">
+            <svg><use href="#info" /></svg><span>How it works</span>
+          </button>
+          <button
+            id="reset"
+            class="subtle"
+            aria-label="Reset current example"
+            title="Reset current example"
+          >
+            <svg><use href="#undo" /></svg><span>Reset</span>
+          </button>
+        </div>
+      </header>
+      <p class="intro" id="intro">
+        Pick a line to ask about. The tutor keeps it in view, even when you move the whiteboard.
+      </p>
+      <section id="tour" hidden aria-label="Demo controls">
+        <div id="tour-copy" aria-live="polite">
+          <b id="tour-index"></b><span id="tour-caption"></span>
+        </div>
+        <div class="transport">
+          <button id="play-state" type="button">Pause</button
+          ><button id="tour-next" type="button">Next</button
+          ><button id="tour-exit" type="button">Exit</button>
+        </div>
+      </section>
+      <main>
+        <section class="left" aria-label="Whiteboard">
+          <div class="section-header">
+            <h2>
+              <svg><use href="#board" /></svg>Whiteboard
+            </h2>
+            <label class="picker">
+              <select id="example" aria-label="Practice example">
+                <option value="product">Product rule</option>
+                <option value="chain">Chain rule</option>
+                <option value="power">Power rule</option>
+              </select>
+              <svg><use href="#down" /></svg>
+            </label>
+          </div>
+          <div
+            id="board-area"
+            tabindex="0"
+            aria-label="Draggable whiteboard. Arrow keys pan, Home recenters, plus and minus zoom."
+          >
+            <div id="paper">
+              <div class="task">Find the derivative</div>
+              <div class="mathrow" id="row0">
+                <button class="line" data-pin="0">
+                  <span class="num">1</span><span class="math"></span><svg><use href="#pin" /></svg>
+                </button>
+                <button
+                  class="pencil"
+                  data-edit="0"
+                  aria-label="Edit original function"
+                  title="Edit original function"
+                >
+                  <svg><use href="#edit" /></svg>
+                </button>
+              </div>
+              <div class="mathrow" id="row1">
+                <button class="line" data-pin="1">
+                  <span class="num">2</span><span class="math"></span><svg><use href="#pin" /></svg>
+                </button>
+                <button
+                  class="pencil"
+                  data-edit="1"
+                  aria-label="Edit derivative"
+                  title="Edit derivative"
+                >
+                  <svg><use href="#edit" /></svg>
+                </button>
+              </div>
+              <div id="ink">
+                <span class="inkmark" aria-hidden="true">≠</span
+                ><span id="ink-text">Check this step</span>
+                <button id="inlineWhy" aria-label="Why is this step flagged?">Why?</button>
+              </div>
+              <form id="edit-form" hidden>
+                <label for="expression" id="edit-label">Revise line 2</label>
+                <div class="input-line">
+                  <span id="prefix" class="math"></span
+                  ><input
+                    id="expression"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    maxlength="100"
+                    aria-describedby="syntax edit-error"
+                    required
+                  />
+                </div>
+                <div id="syntax">Use x, +, −, *, /, parentheses and ^ for powers.</div>
+                <div id="edit-error" role="alert" hidden></div>
+                <div class="actions">
+                  <button class="secondary" id="cancel" type="button">Cancel</button>
+                  <button class="primary" id="save" type="submit">
+                    Check again<svg><use href="#check" /></svg>
+                  </button>
+                </div>
+              </form>
+            </div>
+            <div class="camera" id="camera">
+              <div class="zoom">
+                <button id="minus" aria-label="Zoom out">−</button>
+                <button id="zoom" title="Reset zoom to 100%" aria-label="Reset zoom to 100 percent">
+                  100%
+                </button>
+                <button id="plus" aria-label="Zoom in">+</button>
+              </div>
+              <button id="pan-btn" aria-label="Pan away to test the pinned context">
+                <svg><use href="#pan" /></svg><span>Pan away</span>
+              </button>
+              <button id="recenter" aria-label="Center whiteboard and reset zoom" title="Fit the note">
+                <svg><use href="#center" /></svg>
+              </button>
+            </div>
+            <div id="offscreen" hidden>
+              <button id="bring-back">
+                <svg><use href="#center" /></svg>Bring note back
+              </button>
+            </div>
+          </div>
+        </section>
+        <section class="right" aria-label="Tutor">
+          <div class="section-header">
+            <h2>
+              <svg><use href="#pin" /></svg>What the tutor reads
+            </h2>
+            <span id="count">2 lines</span>
+          </div>
+          <div class="right-body">
+            <div id="context" aria-label="Exact text used for this check"></div>
+            <div id="bound">
+              <svg><use href="#link" /></svg
+              ><span id="bound-text">Linked to note text, even offscreen</span>
+            </div>
+            <div id="feedback" role="status" aria-live="polite" aria-atomic="true"></div>
+            <div id="actions" class="actions">
+              <button id="why" class="primary">
+                Why?<svg><use href="#arr" /></svg>
+              </button>
+              <button id="again" class="secondary">
+                <svg><use href="#edit" /></svg>Try again
+              </button>
+              <button id="next" class="primary" hidden>
+                Next example<svg><use href="#arr" /></svg>
+              </button>
+              <button id="go2" class="primary" hidden>
+                Pin line 2<svg><use href="#pin" /></svg>
+              </button>
+            </div>
+            <div id="explore">
+              <div class="chips" role="group" aria-label="Hint format">
+                <button data-mode="hint">Hint</button>
+                <button data-mode="graph">Graph</button>
+                <button data-mode="rule">Rule</button>
+                <button data-mode="example">Example</button>
+              </div>
+              <form id="ask-form">
+                <input
+                  id="ask"
+                  type="text"
+                  placeholder="Can I see it on a graph?"
+                  aria-label="Ask for a hint, graph, rule or example"
+                  maxlength="200"
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                />
+                <button type="submit" class="icon-send" aria-label="Ask for a hint">
+                  <svg><use href="#arr" /></svg>
+                </button>
+              </form>
+              <span id="route-note" role="status">Ask for a hint, graph, rule or example.</span>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer>
+        <span>Independent prototype <span aria-hidden="true">·</span> Typed polynomial steps</span>
+        <span class="privacy"><span class="dot"></span>Runs on this device</span>
+      </footer>
+    </div>
+    <dialog id="details" aria-labelledby="details-title">
+      <div class="modal-heading">
+        <h2 id="details-title">How it works</h2>
+        <button id="close" aria-label="Close details">
+          <svg><use href="#close-icon" /></svg>
+        </button>
+      </div>
+      <p>
+        <strong>Why this exists.</strong> In a Wren web test, the whiteboard flagged a product-rule
+        mistake. Ask Wren twice reported that the second line was out of view. In Sheets, the question
+        box already named the selected cells. What if a student could point to a line just as precisely?
+      </p>
+      <p>
+        <strong>Pin the text.</strong> Select line 2 and the tutor gets both the original function and
+        the proposed derivative. The note supplies the text directly. Panning and zooming only change the
+        view.
+      </p>
+      <p>
+        <strong>Check the math.</strong> An exact polynomial checker compares the coefficients of your
+        attempt with the derivative. Equivalent factored and expanded forms count. Use the pencil icons
+        to edit either line.
+      </p>
+      <p>
+        <strong>Choose a hint.</strong> A small text classifier trained on
+        <span id="size">illustrative</span> requests chooses a hint, graph, rule or example. The hints
+        are written in advance. The graph is calculated from your work. The classifier never grades your
+        answer.
+      </p>
+      <details>
+        <summary id="inspect-label">Inspect the selected math</summary>
+        <pre id="payload"></pre>
+      </details>
+      <p class="limits">
+        This independent concept handles two typed lines and polynomials in x up to degree 24, with
+        numeric limits. It does not read handwriting, use an external chat model or connect to a live
+        notebook. Refreshing clears changes.
+      </p>
+    </dialog>
+    <noscript>This prototype requires JavaScript to select and compare steps.</noscript>
+    <script>
+      /* ENGINE */
+    </script>
+    <script>
+      /* WORKFLOW */
+    </script>
+    <script>
+      /* ADAPTER */
+    </script>
+    <script>
+      /* UI */
+    </script>
+  </body>
+</html>
