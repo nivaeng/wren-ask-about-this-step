@@ -1,65 +1,48 @@
 # Ask about this step
 
-Select a derivative on a whiteboard, see exactly which two lines the tutor reads, and ask for a hint. Move the board and the math stays attached to the question.
+**Open [index.html](index.html). Select line 2, then choose Ask for a hint.**
 
-**Open [index.html](index.html) in a browser and choose Play demo.** The walkthrough takes 28 seconds. Pause on any step, or exit to return to your work. The file runs offline with no installation, account or API key. Refreshing clears edits.
+The whiteboard shows the student's original function and an attempted derivative. The first panel quotes a Wren web test in which the tutor couldn't see the whole second line. Select the derivative and the panel switches to the proposed interaction. You can inspect the two lines before asking, and the hint highlights the relevant factor directly on the board.
 
-## Why this interaction
+## Why this change
 
-In one Wren web session, a whiteboard check flagged a product-rule error. In that same thread, Ask Wren twice reported that the second line was out of view, even with both lines visible. In Sheets, the question box already showed which cells were selected.
+In the test, the whiteboard marked a derivative as incorrect. Ask Wren twice reported that the second line was out of view. In the same session, Sheets named the selected cells in its question box. This prototype applies that idea to a line of math. The web session showed the symptom. It did not establish why it happened or how often students encounter it.
 
-This independent prototype tries the same idea on a whiteboard. The student can see and correct the selected math before asking for help. The original observation says little about the cause or frequency of the problem.
+## Try a different note
 
-## Try it yourself
+Choose **Edit note** and paste the following lines.
 
-1. **Select line 1, then line 2.** Watch “What the tutor reads” change. The derivative brings the original function with it.
-2. **Choose Pan away.** Type `Is the second line right? Give me one hint.` Open **How it works → Preview this question** to inspect the exact input. Close the panel and submit the question.
-3. **Choose Graph.** At x = 3 the attempted derivative predicts a horizontal tangent. The curve is rising. The hint asks the student to reconsider the second factor.
-4. **Choose Try again.** Enter `2x(x−3) + x²` and press Return. The checker keeps the student's expression on the board and shows its equivalent expanded form. Try `3x(x−2)` for another valid answer.
+```text
+First problem
+f(x) = x²(x − 3)
+f′(x) = 2x(x − 3)
 
-Use the pencil icons to edit either expression. The example menu includes the product, chain and power rules. For a fractional coefficient, use `(1/2)x` or `x/2`.
+Second problem
+g(x) = (2x + 3)(x − 5)
+g′(x) = 2(x − 5)
+```
 
-## How it works
+Select line 7. Only lines 6 and 7 appear in the preview. The hint should point to the factor (x − 5). Edit line 7 to read `4x − 7` and check the revised line. Both expanded and factored answers work.
 
-- **Selection.** The note supplies the exact text. Each request captures a read-only copy of the selected line, its source and the revision. Panning and zooming change only the view. A change of selection or an edit invalidates pending feedback.
-- **Checking.** A small parser expands both expressions using exact rational coefficients. The checker differentiates the function, then compares coefficients. A point where the slopes differ illustrates a mistake on the graph. Only the symbolic comparison determines the result.
-- **Tutoring.** A local multinomial Naive Bayes classifier interprets requests for a hint, graph, rule or related example. The checker selects written feedback for the mistake. The student can override the format with a button. The [adapter guide](ADAPTER.md) shows how to connect a different provider while keeping grading local.
-- **Scope.** This is a standalone demonstration for two typed lines. It handles polynomials in x up to degree 24, with limits on coefficient size and nonzero constant divisors. There is no handwriting recognition, external chat service, telemetry or connection to a Wren account.
+On a longer note, scroll the selected equation offscreen. Its text stays in the preview. **Show on board** brings it back.
 
-## What to measure next
+## What runs
 
-Give students comparable calculus tasks with page-wide questions and with a selected step. Measure the fraction of questions where students have to retype the equation or reposition the board before receiving a relevant hint. Also check whether they can correct the step themselves. No student outcomes have been measured here.
+- [selection.js](selection.js) finds a logical line within a single text object and pairs a derivative with its matching function. It hands the same frozen excerpt to the preview and the tutor. It drops stale replies after an edit or a new selection. A missing or ambiguous source stops the request.
+- [tutor.js](tutor.js) and [engine.js](engine.js) implement the offline hint provider. The checker differentiates polynomials using exact rational coefficients. It can identify which product-rule term an attempt contains and highlight the other factor. Other hints use the structure of the expression.
+- [ADAPTER.md](ADAPTER.md) shows how an editor can use the same selection code with its own AI tutor. The selection layer has no UI or model dependency.
 
-## Reproduce the checks
+The demo handles typed equations, including text displayed in a handwriting font. It does not interpret pen strokes. The offline checker supports polynomials in x through degree 24 with numeric bounds. Its hints use mathematical rules. No account, API key, network connection or Wren integration is required. Changes clear on refresh.
 
-Use a recent Node.js release. No packages are required.
+## Run the checks
+
+Use a recent Node.js release. No package install is needed.
 
 ```sh
 node build.cjs
-node --test test.cjs adapter.test.cjs
-node evaluate.cjs
+node --test test.cjs selection.test.cjs
 ```
 
-The 24 automated tests cover selection, changed notes, provider timeouts, equivalent answers, graph coordinates, the portable build and 14,000 generated parser inputs.
+The tests check duplicate and offscreen equations, whitespace, line breaks, stale selections, timeouts, the exact input passed to a tutor, and the math. The test inputs are synthetic. A useful student trial would measure how often someone needs to retype an equation or move the board before getting a relevant hint.
 
-The classifier learned from 116 synthetic requests. On a separate set of 50 authored prompts it matched the intended format 46 times. The four misses included “toy version,” “Which factor did I forget?” and two unrelated questions about baseball rules and stock graphs. This check describes these examples only.
-
-| Requested response | Matched | Total |
-| --- | ---: | ---: |
-| Graph | 10 | 10 |
-| Related example | 9 | 10 |
-| Rule | 10 | 10 |
-| Hint | 9 | 10 |
-| Clarification | 8 | 10 |
-
-## Source
-
-| File | Purpose |
-| --- | --- |
-| `index.html` | Portable browser demo |
-| `engine.js` | Parser, derivative checker, feedback and graph data |
-| `workflow.js` | Selection, revisions and local classification |
-| `adapter.cjs` | Question preview, provider calls, cancellation and fallback |
-| `index.template.html`, `styles.css`, `ui.js` | Interface and guided walkthrough |
-| `build.cjs` | Inline the source files into the demo |
-| `test.cjs`, `adapter.test.cjs`, `evaluate.cjs` | Tests and illustrative evaluation |
+The standalone page embeds Caveat, DM Sans and Fraunces. Their SIL Open Font License notices are included in [fonts](fonts/) and in the page itself.

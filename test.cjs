@@ -4,60 +4,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const math = require('./engine.js');
-const flow = require('./workflow.js');
+const selection = require('./selection.js');
+const tutor = require('./tutor.js');
 const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const state = (fn, attempt) => math.analyze(fn, attempt).state;
 
-test('one text object produces a precise two-line packet, independent of camera', () => {
-  const note = flow.createNote();
-  const packet = flow.extract(note);
-  assert.equal(note.text, 'f(x) = x²(x − 3)\nf′(x) = 2x(x − 3)');
-  assert.deepEqual(packet.lines, [
-    { id: 'function', role: 'source', text: 'f(x) = x²(x − 3)' },
-    { id: 'attempt', role: 'selected', text: 'f′(x) = 2x(x − 3)' },
-  ]);
-  for (const camera of [
-    { x: 500, y: 200, z: 0.6 },
-    { x: -4000, y: -600, z: 1.8 },
-  ]) {
-    const t = flow.extract({ ...note, camera, hiddenBackground: 'not selected', unrelated: 'private' });
-    assert.deepEqual(packet, t);
-    assert.deepEqual(flow.check(t), flow.check(packet));
-  }
-  assert.equal(flow.extract(note, 'function').lines.length, 1);
-  assert.equal(flow.check(flow.extract(note, 'function')).state, 'source');
-  assert.throws(() => {
-    packet.lines[1].text = 'changed';
-  }, TypeError);
-  assert.throws(() => flow.extract({ ...note, text: 'only one line' }), /complete/);
-  assert.throws(() => flow.extract(note, 'missing'), /missing/);
-  assert.equal(flow.check({ ...packet, lines: packet.lines.slice(1) }).state, 'unsupported');
-});
-test('revise in place without silently reusing stale context', () => {
-  const note = flow.createNote(),
-    before = flow.extract(note);
-  const start = flow.check(before);
-  assert.equal(start.state, 'revisit');
-  assert.ok(!('normalized' in start));
-  assert.match(start.hint, /change in x²/);
-  const next = flow.revise(note, before, '3x(x−2)');
-  assert.equal(next.revision, 2);
-  assert.equal(next.text, 'f(x) = x²(x − 3)\nf′(x) = 3x(x − 2)');
-  assert.equal(flow.isCurrent(before, next, 'attempt'), false);
-  assert.equal(flow.isCurrent(before, note, 'function'), false);
-  assert.equal(flow.isCurrent(before, note, 'attempt'), true);
-  assert.throws(() => flow.revise(next, before, '3x^2-6x'), /changed/);
-  assert.deepEqual(flow.check(flow.extract(next)), { state: 'verified', normalized: '3x² − 6x' });
-  assert.equal(flow.check(before).state, 'revisit');
-});
-test('editing the source updates the next check, including learner-defined functions', () => {
-  let note = flow.createNote();
-  note = flow.revise(note, flow.extract(note, 'function'), '4x^4 + (1/3)x^3 + 8');
-  note = flow.revise(note, flow.extract(note), '16x^3+x^2');
-  assert.equal(flow.check(flow.extract(note)).state, 'verified');
-  assert.throws(() => flow.revise(note, flow.extract(note), 'x\n+1'), /one expression/);
-  assert.throws(() => flow.revise(note, flow.extract(note), 'sin(x)'), /polynomial/);
-});
 test('accepted forms include unicode, grouped, expanded and equivalent decimal or rational answers', () => {
   for (const attempt of [
     '3x(x−2)',
@@ -84,26 +35,6 @@ test('the exact checker rejects wrong values even when a sample point happens to
   assert.equal(state('x²(x−3)', '3x(x−2)+x(x−1)(x−2)(x−3)'), 'revisit');
   assert.equal(state('x²(x−3)', '2x'), 'revisit');
   assert.equal(state('x²(x−3)', 'x^2'), 'revisit');
-});
-test('the sample graph is derived from the proposed line, not from the correct derivative', () => {
-  const proof = math.analyze('x²(x−3)', '2x(x−3)').proof;
-  assert.equal(proof.x, 3);
-  assert.equal(proof.slope, '0');
-  assert.equal(proof.line[0][1], proof.line[1][1]);
-  assert.deepEqual(proof.point, proof.curve[40]);
-  assert.notEqual(proof.curve[39][1], proof.curve[41][1]);
-  for (const pair of proof.curve.concat(proof.line)) assert.ok(pair.every(Number.isFinite));
-});
-test('all example corrections and derivative styles check out', () => {
-  for (const [index, answer] of ['3x(x-2)', '9(3x+2)^2', '6x²-4'].entries()) {
-    const d = math.DEMOS[index],
-      issue = math.analyze(d.fn, d.attempt);
-    assert.equal(issue.state, 'revisit');
-    assert.equal(issue.tag, d.id);
-    assert.ok(issue.proof);
-    assert.ok(issue.hint.endsWith('?'));
-    assert.equal(state(d.fn, answer), 'verified');
-  }
 });
 test('invalid, ambiguous, unrelated or excessive input never receives a fake verdict', () => {
   const invalid = [
@@ -150,7 +81,7 @@ test('the highest permitted degree and long inputs stay bounded', () => {
   assert.equal(state('x^24', '24x^23'), 'verified');
   const long = Array.from({ length: 20 }, () => '(x)').join('');
   assert.equal(state(long, '20x^19'), 'verified');
-  const display = math.display('1+'.repeat(35) + '1');
+  const display = '1 + '.repeat(35) + '1';
   assert.ok(display.length > 100);
   assert.equal(math.format(math.parse(display)), '36');
 });
@@ -176,43 +107,7 @@ test('product and chain rule checks hold for 60 constructed cases each', () => {
     assert.equal(state(u + '^' + n, n * a + u + '^' + (n - 1)), 'verified');
   }
 });
-test('a local classifier can only affect hint presentation', () => {
-  const note = flow.createNote(),
-    packet = flow.extract(note),
-    before = flow.check(packet);
-  const prompts = [
-    ['Can I see this on a graph?', 'graph'],
-    ['Remind me of the formula', 'rule'],
-    ['Please give me another example', 'example'],
-    ['Just a nudge', 'hint'],
-    ['graph or rule', 'clarify'],
-    ['', 'clarify'],
-    ['undefined input!', 'clarify'],
-  ];
-  assert.equal(flow.trainingSize, 116);
-  for (const [input, mode] of prompts) assert.equal(flow.route(input), mode);
-  assert.deepEqual(flow.check(packet), before);
-});
-test('portable HTML is current, has unique IDs, uses no network, and includes all scripts', () => {
-  const html = read('index.html');
-  for (const name of ['styles.css', 'engine.js', 'workflow.js', 'adapter.cjs', 'ui.js'])
-    assert.ok(html.includes(read(name)), name);
-  const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), (match) => match[1]);
-  assert.equal(new Set(ids).size, ids.length);
-  for (const [, id] of read('ui.js').matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.includes(id), id);
-  assert.ok(html.includes("connect-src 'none'"));
-  assert.doesNotMatch(
-    html,
-    /<script\s+src=|<link\s|fetch\s*\(|XMLHttpRequest\b|localStorage|\beval\s*\(/,
-  );
-});
-
-test('a worked example changes if its answer would duplicate a custom derivative', () => {
-  for (const fn of ['4x²+3x−7', '4x²+3x+100', '4x²+3x']) {
-    assert.equal(math.analyze(fn, 'x').example.worked, 'g′(x) = 15x² − 1');
-  }
-});
-test('bounded parser rejects malformed expressions or preserves the displayed meaning', () => {
+test('generated parser inputs are rejected or round-trip through exact coefficients', () => {
   let seed = 721;
   function next(n) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -223,21 +118,82 @@ test('bounded parser rejects malformed expressions or preserves the displayed me
     const input = Array.from({ length: next(55) }, () => alphabet[next(alphabet.length)]).join('');
     const result = math.analyze('x^2(x-3)', input);
     if (result.state === 'unsupported') continue;
-    assert.equal(math.same(math.parse(input), math.parse(math.display(input))), true, input);
+    const parsed = math.parse(input);
+    const printed = math.format(parsed);
+    assert.equal(math.same(parsed, math.parse(printed)), true, input);
   }
 });
 
-test('a reference to line 2 asks for help on that step, not a line drawing', () => {
-  const q =
-    'Is the second line on my page right? If not, give me one hint as a question. Please leave the answer for me to work out.';
-  for (const phrase of [
-    q,
-    'Give me a hint about line 2',
-    'What is wrong with line 2?',
-    'Please explain the second line',
-  ]) {
-    assert.equal(flow.route(phrase), 'hint', phrase);
-  }
-  assert.equal(flow.route('Graph line 2'), 'graph');
-  assert.equal(flow.route('Show me the tangent line'), 'graph');
+const getHint = (text, line = 2) =>
+  tutor.requestHint(selection.capture({ id: 'exercise', revision: 1, text }, line).preview);
+
+test('the original test gives one question and identifies the missing factor', () => {
+  const result = getHint('f(x) = x²(x − 3)\nf′(x) = 2x(x − 3)');
+  assert.equal(result.kind, 'hint');
+  assert.equal(result.focus, '(x − 3)');
+  assert.match(result.message, /differentiated x²/);
+  assert.match(result.message, /\?$/);
+  assert.doesNotMatch(result.message, /3x²|3x\(x|\+ x²/);
+});
+
+test('changing the omitted product term reverses the hint and underline', () => {
+  const problem = 'g(x) = (2x+3)(x−5)\ng′(x) = ';
+  const first = getHint(problem + '2(x−5)');
+  const second = getHint(problem + '2x+3');
+  assert.equal(first.focus, '(x−5)');
+  assert.equal(second.focus, '(2x+3)');
+  assert.notEqual(first.message, second.message);
+  assert.equal(getHint(problem + '4x−7').kind, 'verified');
+  assert.equal(getHint(problem + '2(x−5)+(2x+3)').kind, 'verified');
+});
+
+test('a repeated derivative line is checked against its own function', () => {
+  const text = 'f(x) = x²(x−3)\nf′(x) = 2x(x−3)\n\nf(x) = (2/3)x³−3x²\nf′(x) = 2x(x−3)';
+  assert.equal(getHint(text, 2).kind, 'hint');
+  assert.equal(getHint(text, 5).kind, 'verified');
+});
+
+test('parameterized product mistakes are diagnosed across two changing factors', () => {
+  for (let a = 2; a < 10; a++)
+    for (let b = 1; b < 10; b++) {
+      const u = '(' + a + 'x+1)',
+        v = '(x-' + b + ')';
+      const problem = 'p(x)=' + u + v + "\np'(x)=";
+      assert.equal(getHint(problem + a + v).focus, v);
+      assert.equal(getHint(problem + u).focus, u);
+      assert.equal(getHint(problem + a + v + '+' + u).kind, 'verified');
+    }
+});
+
+test('a source alone supports a starting hint without exposing the attempted answer', () => {
+  const hint = getHint('f(x) = x²(x-3)\nf′(x) = 10000', 1);
+  assert.equal(hint.kind, 'hint');
+  assert.match(hint.message, /product/);
+  assert.doesNotMatch(hint.message, /10000/);
+});
+
+test('non-product work has its own explanation and exact check', () => {
+  const text = 'k(x) = (5x − 2)^4\nk′(x) = ';
+  assert.equal(getHint(text + '4(5x−2)^3').focus, '5x − 2');
+  assert.equal(getHint(text + '20(5x−2)^3').kind, 'verified');
+  assert.match(getHint('f(x) = 3x³ + x\nf′(x) = 9x²').message, /constant/);
+  assert.equal(getHint('f(x) = 9\nf′(x) = 0').kind, 'verified');
+  assert.equal(getHint('f(x) = sin(x)\nf′(x) = cos(x)').kind, 'unsupported');
+  assert.equal(getHint('notes go here', 1).kind, 'unsupported');
+});
+
+test('the portable page includes current code and local fonts, with networking disabled', () => {
+  const html = read('index.html');
+  for (const name of ['selection.js', 'engine.js', 'tutor.js', 'ui.js', 'styles.css'])
+    assert.ok(html.includes(read(name)), name);
+  const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), (match) => match[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const [, id] of read('ui.js').matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.includes(id), id);
+  assert.equal(html.match(/data:font\/woff2;base64,/g).length, 3);
+  assert.ok(html.includes("connect-src 'none'"));
+  assert.doesNotMatch(
+    html,
+    /<script\s+src=|<link\s|fetch\s*\(|XMLHttpRequest\b|localStorage|\beval\s*\(|innerHTML/,
+  );
+  assert.doesNotMatch(html, /Play demo|Pan away|How it works|Next example|Local classifier/);
 });

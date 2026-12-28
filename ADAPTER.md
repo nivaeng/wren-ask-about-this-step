@@ -1,41 +1,52 @@
-# Ask about this step
+# Use the selection in a whiteboard editor
 
-A host editor can show students exactly which lines a tutor would receive. The adapter checks the math locally, then lets a provider choose a teaching format. The browser demo uses this adapter with the included classifier. It makes no network requests and needs no packages.
+A click should identify one logical line of the underlying text. Use the editor's hit testing to get a caret offset. For example, a text area gives UTF-16 offsets through its selectionStart and selectionEnd. A wrapped equation remains one line. The editor can also supply the one-based line number directly.
 
-## Run a local turn
-
-Run this in Node.js from the source directory. The default provider uses the included text classifier.
+The selection code has no knowledge of the viewport. The sample below uses the same callback as the demo and runs from this directory in Node.js.
 
 ```js
-const flow = require('./workflow.js');
-const {createTutor} = require('./adapter.cjs');
+const { createSession, lineAtRange } = require('./selection.js');
+const { requestHint } = require('./tutor.js');
 
-const state = {note: flow.createNote('product'), selected: 'attempt'};
-const tutor = createTutor({read: () => state});
-const turn = tutor.prepare('Can I see this on a graph?');
-console.log(turn.preview); // Display this before the student chooses Ask.
+const note = {
+  id: 'one-text-object',
+  revision: 1,
+  text: 'Practice\nf(x) = x²(x − 3)\nf′(x) = 2x(x − 3)'
+};
+const state = { note, line: lineAtRange(note.text, note.text.indexOf('2x')) };
+const session = createSession({ read: () => state, requestHint });
 
+const turn = session.prepare();
+console.log(turn.preview); // Render these lines before asking.
+
+// Run this part when the student asks for a hint.
 turn.ask().then(result => {
-  if (result.status === 'revisit' && result.format === 'graph') {
-    console.log(result.via, result.check.proof.x); // local 3
+  if (result.status === 'ready' && turn.isCurrent()) {
+    console.log(result.response.message);
   }
 });
 ```
 
-## Connect an existing tutor
+## Connecting a tutor
 
-Supply a synchronous `read()` that returns the current selection. The example expects a typed note with a stable string ID, a nonnegative integer revision and two lines such as `f(x) = x²(x − 3)` and `f′(x) = 2x(x − 3)`, separated by a newline. Select `attempt` for the derivative or `function` for the original. Increment the revision with each edit.
+Replace the local callback with the application's trusted hint provider. Its signature is `requestHint(preview, { signal })`. Use the exact excerpt below as the student work for one hint. The two fields carry only line numbers and text. The note ID, revision, author, camera and neighboring content stay in the editor.
 
-Pass your trusted `provider` function to `createTutor({read, provider})`. Its signature is `async (preview, {signal}) => format`. It receives the same frozen preview the student saw, containing the question, revision and exact text of the selected lines. The fixed line labels describe their roles. The note ID, author, camera, other notes and computed answer stay local. The question itself may contain personal information. Ask only after the student reviews the preview.
+```json
+{
+  "selected": { "number": 3, "text": "f′(x) = 2x(x − 3)" },
+  "source": { "number": 2, "text": "f(x) = x²(x − 3)" }
+}
+```
 
-Return one string from `hint`, `graph`, `rule`, `example` or `clarify`. The host renders the corresponding local material. For `clarify`, show the format choices. If a graph is unavailable, use the local hint. Free-form output, errors and timeouts fall back to the local classifier. The default timeout is four seconds. Honor the abort signal to stop work promptly.
+The provider may be synchronous or asynchronous. Return a plain object with a short `message` (up to 600 characters), `kind: 'hint'`, and optionally `focus` equal to an exact substring of the source. Render the message as text. The demo uses the matching substring for the underline. The local checker also returns `verified` and `unsupported` for its own results.
 
-| Result status | Host action |
-|---|---|
-| `revisit` | Use the format and the local check. The `via` field identifies the provider, local classifier or fallback. |
-| `verified`, `source`, `unsupported` | Show the local result. No provider was called. |
-| `stale`, `spent` | Discard the result. Prepare a new preview if needed. |
+A host using a model should treat the excerpt as student data, keep provider credentials on its own server, and ask for a single guiding question about the selected step. Give the student the preview before making a request. No external provider is configured in this repository.
 
-Each preview is single-use. The adapter rechecks selection, note ID, revision and text before and after the provider call. A new preview cancels the previous turn. Call `tutor.cancel()` when the student changes selections, edits the note or leaves the editor, including when the selection could switch away and back. Cancellation cannot retract data already delivered to an external provider.
+## Selection and lifetime
 
-Run `node --test adapter.test.cjs` for the integration tests.
+- `lineAtRange(text, start, end)` accepts a caret or a range within a single logical line. Cross-line ranges and blank selections raise a range error. `linesOf(text)` includes blank rows for numbering.
+- `capture(note, line)` returns the preview and local offsets. For a derivative, the source must be the matching definition in the same contiguous run of work. A blank, comment, or unrelated function stops the search. The source is optional for a standalone line. A request with a missing or ambiguous derivative source returns `needs-source` before calling the provider.
+- Keep the note ID stable, increment the revision on edits, and call `session.cancel()` when the editor closes or the work changes. Call `prepare()` on every selection, even if the student returns to a previous line. A new preview cancels the prior request.
+- Each turn is single use. Only render a `ready` result that is still current. Ignore `spent` or `stale`. For `timeout` or `unavailable`, offer a fresh preview and a retry. The default timeout is ten seconds. Pass the abort signal through to the provider. Cancellation cannot recall text already delivered.
+
+The callback and data contract belong to this independent concept. They make no assumptions about Wren's internal API.
