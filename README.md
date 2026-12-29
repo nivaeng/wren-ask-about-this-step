@@ -1,8 +1,13 @@
 # Ask about this step
 
-**Open [index.html](index.html). Select line 2, then choose Ask for a hint.**
+**Proposed demo for Wren by Nivaen Giritharan**
 
-The whiteboard shows the student's original function and an attempted derivative. The first panel quotes a Wren web test in which the tutor couldn't see the whole second line. Select the derivative and the panel switches to the proposed interaction. You can inspect the two lines before asking, and the hint highlights the relevant factor directly on the board.
+Students can point to one line of math and see exactly what the tutor will read. The line stays attached to the question even if the student scrolls away.
+
+[Download the standalone demo](https://github.com/nivaeng/wren-ask-about-this-step/raw/refs/heads/main/index.html) and open it in a browser. It works offline.
+
+1. Choose **Select line 2**. The preview shows the student's work and the original problem.
+2. Choose **Ask for a hint**. The tutor highlights the part to look at again.
 
 ## Why this change
 
