@@ -4,10 +4,12 @@
 
 Students can point to one line of math and see exactly what the tutor will read. The line stays attached to the question even if the student scrolls away.
 
-[Download the standalone demo](https://github.com/nivaeng/wren-ask-about-this-step/raw/refs/heads/main/index.html) and open it in a browser. It works offline.
+**[Try the demo in your browser](https://nivaeng.github.io/wren-ask-about-this-step/)**. No download or sign-in required.
 
 1. Choose **Select line 2**. The preview shows the student's work and the original problem.
 2. Choose **Ask for a hint**. The tutor highlights the part to look at again.
+
+To use it offline, [download the single HTML file](https://github.com/nivaeng/wren-ask-about-this-step/raw/refs/heads/main/index.html) and open it in a browser.
 
 ## Why this change
 
